@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0c0d0f" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230c0d0f'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='%23ff8a2b' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='7' fill='none' stroke='%23ff8a2b' stroke-width='4'/%3E%3Cpath d='M32 8v12M32 44v12M8 32h12M44 32h12' stroke='%23ff8a2b' stroke-width='4'/%3E%3C/svg%3E" />
+  <title>沙暴行动 · SANDSTORM PROTOCOL</title>
+  <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+  <script type="module" crossorigin src="./assets/index-BYHvkXeD.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-7ua78Ln5.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- ============================== HUD ============================== -->
+    <div id="hud" class="hidden">
+      <div id="hud-top">
+        <div class="team-block ct">
+          <div class="team-badge">CT</div>
+          <div class="team-meta">
+            <span class="team-name">反恐精英</span>
+            <div class="pips" id="pips-ct"></div>
+          </div>
+          <div class="team-score" id="score-ct">0</div>
+        </div>
+
+        <div class="center-block">
+          <div id="timer-wrap">
+            <div id="timer">1:50</div>
+            <div id="round-label">第 1 回合</div>
+          </div>
+          <div id="bomb-indicator"><span class="bomb-dot"></span><span>C4 已安放</span><b id="bomb-timer">40</b></div>
+        </div>
+
+        <div class="team-block t">
+          <div class="team-score" id="score-t">0</div>
+          <div class="team-meta">
+            <span class="team-name">恐怖分子</span>
+            <div class="pips" id="pips-t"></div>
+          </div>
+          <div class="team-badge">T</div>
+        </div>
+      </div>
+
+      <div id="radar-wrap">
+        <div class="radar-frame">
+          <canvas id="radar" width="360" height="360"></canvas>
+          <div class="radar-scan"></div>
+          <div class="radar-compass n">N</div>
+        </div>
+        <div id="radar-zone">CT 出生点</div>
+      </div>
+      <div id="fps-counter">60 FPS</div>
+
+      <div id="killfeed"></div>
+
+      <div id="crosshair">
+        <span class="ch-line ch-t"></span>
+        <span class="ch-line ch-b"></span>
+        <span class="ch-line ch-l"></span>
+        <span class="ch-line ch-r"></span>
+        <span class="ch-dot"></span>
+      </div>
+      <div id="hitmarker">
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <div id="damage-dirs"></div>
+
+      <div id="hud-bottom-left">
+        <div class="vitals">
+          <div class="vital">
+            <svg viewBox="0 0 24 24" class="vital-icon"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" /></svg>
+            <div class="vital-text"><span id="health-val">100</span><small>生命</small></div>
+          </div>
+          <div class="vital armor">
+            <svg viewBox="0 0 24 24" class="vital-icon"><path d="M12 2l8 3v6c0 5.2-3.4 9.4-8 11-4.6-1.6-8-5.8-8-11V5z" /></svg>
+            <div class="vital-text"><span id="armor-val">0</span><small>护甲</small></div>
+          </div>
+        </div>
+        <div id="money-row"><span class="money-sign">$</span><span id="money-val">5000</span><span id="helmet-tag">无头盔</span></div>
+      </div>
+
+      <div id="hud-bottom-right">
+        <div id="weapon-name">P-12 制式手枪</div>
+        <div id="ammo-row">
+          <span id="ammo-mag">12</span><span class="ammo-slash">/</span><span id="ammo-reserve">48</span>
+        </div>
+        <div id="weapon-slots">
+          <span id="slot-primary" class="slot empty"><b>1</b> 主武器</span>
+          <span id="slot-pistol" class="slot active"><b>2</b> 手枪</span>
+          <span id="slot-he" class="slot"><b>G</b> 手雷 ×0</span>
+        </div>
+      </div>
+
+      <div id="center-banner">
+        <div id="banner-kicker"></div>
+        <div id="banner-title"></div>
+        <div id="banner-sub"></div>
+      </div>
+
+      <div id="progress-wrap">
+        <div id="progress-label">拆除炸弹</div>
+        <div class="progress-bar"><div id="progress-fill"></div></div>
+        <div id="progress-hint">按住 E 不放</div>
+      </div>
+
+      <div id="interact-hint">按住 <kbd>E</kbd> 拆除炸弹</div>
+      <div id="low-ammo">弹药不足 · 按 <kbd>R</kbd> 换弹</div>
+      <div id="radio-box"><span id="radio-speaker"></span><span id="radio-text"></span></div>
+      <div id="spectate-box"><span class="spec-tag">观战中</span><span>你已阵亡 · 正在观战 <b id="spectate-name">Rook</b></span><small>等待回合结束</small></div>
+
+      <div id="round-overlay">
+        <div class="ro-kicker" id="ro-kicker">回合结束</div>
+        <div class="ro-title" id="ro-title">反恐精英获胜</div>
+        <div class="ro-reason" id="ro-reason">恐怖分子已被全部消灭</div>
+        <div class="ro-score"><span class="ct" id="ro-ct">0</span><i>:</i><span class="t" id="ro-t">0</span></div>
+        <div class="ro-next">下一回合 <b id="ro-count">5</b> 秒后开始 · 按 <kbd>B</kbd> 打开装备终端</div>
+      </div>
+    </div>
+
+    <!-- scope overlay -->
+    <div id="scope-overlay">
+      <div class="scope-mask"></div>
+      <div class="scope-lens">
+        <div class="scope-ring"></div>
+        <div class="scope-h"></div>
+        <div class="scope-v"></div>
+        <div class="scope-post left"></div>
+        <div class="scope-post right"></div>
+        <div class="scope-post top"></div>
+        <div class="scope-post bottom"></div>
+        <div class="scope-dot"></div>
+        <div class="scope-ticks"></div>
+      </div>
+    </div>
+
+    <!-- ============================== LOADING ============================== -->
+    <div id="screen-loading" class="screen active">
+      <div class="loading-box">
+        <div class="brand-mark">
+          <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="32" cy="32" r="11" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M32 2v16M32 46v16M2 32h16M46 32h16" stroke="currentColor" stroke-width="2.5"/><circle cx="32" cy="32" r="2.5" fill="currentColor"/></svg>
+        </div>
+        <div class="loading-title">沙暴行动</div>
+        <div class="loading-sub">SANDSTORM PROTOCOL</div>
+        <div class="loading-bar"><div id="loading-fill"></div></div>
+        <div class="loading-text" id="loading-text">正在部署战术资源…</div>
+      </div>
+    </div>
+
+    <!-- ============================== MAIN MENU ============================== -->
+    <div id="screen-menu" class="screen">
+      <div class="menu-shade"></div>
+      <div class="menu-grid-lines"></div>
+      <div class="menu-top">
+        <div class="brand">
+          <span class="brand-mark small">
+            <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="32" cy="32" r="11" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M32 2v16M32 46v16M2 32h16M46 32h16" stroke="currentColor" stroke-width="2.5"/><circle cx="32" cy="32" r="2.5" fill="currentColor"/></svg>
+          </span>
+          <div><b>SANDSTORM PROTOCOL</b><span>沙暴行动 · 战术爆破</span></div>
+        </div>
+        <div class="menu-top-right">
+          <span class="live-dot"></span> 实时 3D 渲染 · WebGL 2
+        </div>
+      </div>
+
+      <div class="menu-body">
+        <section class="menu-left">
+          <div class="eyebrow"><span></span> TACTICAL BOMB DEFUSAL · 5 V 5</div>
+          <h1 class="hero-title">
+            <span class="hero-cn">沙暴行动</span>
+            <span class="hero-en">SANDSTORM PROTOCOL</span>
+          </h1>
+          <p class="hero-desc">
+            黄昏下的废弃沙漠城镇，一枚 C4 足以改变战局。你将带领反恐小队驻守 A、B 两个包点，
+            在 5v5 的爆破回合中对抗来袭的武装分子——压枪、架点、转点、拆弹，活到最后一个回合。
+          </p>
+          <div class="feature-row">
+            <div><b>01</b><span>写实沙漠城镇<br/>三条主攻路线</span></div>
+            <div><b>02</b><span>五把可操控武器<br/>独立后坐力与弹道</span></div>
+            <div><b>03</b><span>AI 队友与敌人<br/>会转点、下包、拆弹</span></div>
+            <div><b>04</b><span>经济与装备系统<br/>爆破回合制 8 分制</span></div>
+          </div>
+          <div class="menu-actions">
+            <button id="btn-start" class="btn btn-primary" type="button">
+              <span class="btn-glow"></span>
+              <span class="btn-label">开始行动</span>
+              <span class="btn-sub">ENTER OPERATION</span>
+              <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button id="btn-help" class="btn btn-ghost" type="button">操作说明</button>
+          </div>
+          <div class="menu-note">点击「开始行动」后浏览器会锁定鼠标 · 按 <kbd>ESC</kbd> 可随时暂停并释放鼠标</div>
+        </section>
+
+        <aside class="menu-right">
+          <div class="brief-card">
+            <div class="brief-head"><span class="brief-tag">作战简报</span><span class="brief-code">OP-07 / DUST VEIL</span></div>
+            <div class="brief-map">
+              <div class="brief-map-title">MAP · 沙丘遗迹</div>
+              <div class="brief-map-desc">A 大道适合长枪对枪，B 隧道适合近战突袭，中路控制权决定转点速度。</div>
+              <div class="brief-map-tags"><span>A 包点</span><span>B 包点</span><span>中路</span><span>B 隧道</span><span>A 小道</span></div>
+            </div>
+            <div class="setting-group">
+              <label>作战难度</label>
+              <div class="seg" id="seg-difficulty">
+                <button type="button" data-value="recruit">新兵</button>
+                <button type="button" data-value="regular" class="active">老兵</button>
+                <button type="button" data-value="veteran">精英</button>
+              </div>
+              <div class="seg-desc" id="difficulty-desc">标准的战术反应与枪法，推荐首次体验。</div>
+            </div>
+            <div class="setting-group">
+              <label>画面质量 <small>越高越精细，帧率越低</small></label>
+              <div class="seg" id="seg-quality">
+                <button type="button" data-value="low">低</button>
+                <button type="button" data-value="medium">中</button>
+                <button type="button" data-value="high" class="active">高</button>
+                <button type="button" data-value="ultra">极致</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <label for="range-sens">鼠标灵敏度 <output id="out-sens">1.00</output></label>
+              <input id="range-sens" type="range" min="0.25" max="2.5" step="0.05" value="1" />
+            </div>
+            <div class="setting-row">
+              <label for="range-fov">视野 FOV <output id="out-fov">78</output></label>
+              <input id="range-fov" type="range" min="65" max="95" step="1" value="78" />
+            </div>
+            <div class="brief-foot">
+              <span><i class="dot ok"></i> 自适应分辨率开启</span>
+              <span>建议使用耳机</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="menu-foot">
+        <span>原创战术射击 DEMO · 所有模型、音效与特效均为实时渲染 / 实时合成</span>
+        <span>BUILD 1.0 · DESKTOP CHROME / EDGE · 建议 1080P 以上</span>
+      </div>
+    </div>
+
+    <!-- ============================== PAUSE ============================== -->
+    <div id="screen-pause" class="screen overlay-screen">
+      <div class="panel pause-panel">
+        <div class="panel-kicker">OPERATION PAUSED</div>
+        <h2>行动暂停</h2>
+        <p class="panel-desc">战斗已冻结。调整设置后继续行动，或重新开始本场对局。</p>
+        <div class="setting-row">
+          <label for="pause-sens">鼠标灵敏度 <output id="pause-out-sens">1.00</output></label>
+          <input id="pause-sens" type="range" min="0.25" max="2.5" step="0.05" value="1" />
+        </div>
+        <div class="setting-row">
+          <label for="pause-vol">主音量 <output id="pause-out-vol">65</output></label>
+          <input id="pause-vol" type="range" min="0" max="1" step="0.05" value="0.65" />
+        </div>
+        <div class="setting-group">
+          <label>画面质量</label>
+          <div class="seg" id="pause-quality">
+            <button type="button" data-value="low">低</button>
+            <button type="button" data-value="medium">中</button>
+            <button type="button" data-value="high" class="active">高</button>
+            <button type="button" data-value="ultra">极致</button>
+          </div>
+        </div>
+        <div class="panel-actions">
+          <button id="btn-resume" class="btn btn-primary slim" type="button"><span class="btn-label">继续行动</span><span class="btn-sub">RESUME</span></button>
+          <button id="btn-restart" class="btn btn-ghost slim" type="button">重新开始</button>
+          <button id="btn-quit" class="btn btn-ghost slim" type="button">返回主菜单</button>
+        </div>
+        <div class="panel-hint">提示：按 <kbd>ESC</kbd> 释放鼠标后会显示此界面</div>
+      </div>
+    </div>
+
+    <!-- ============================== BUY MENU ============================== -->
+    <div id="screen-buy" class="screen overlay-screen buy-screen">
+      <div class="panel buy-panel">
+        <div class="buy-head">
+          <div>
+            <div class="panel-kicker">EQUIPMENT TERMINAL // 装备终端</div>
+            <h2>购买装备</h2>
+          </div>
+          <div class="buy-status">
+            <div class="buy-money"><span>可用资金</span><b>$<span id="buy-money">5000</span></b></div>
+            <div class="buy-time"><span>购买剩余</span><b id="buy-time">12</b></div>
+          </div>
+        </div>
+        <div class="buy-notice" id="buy-notice">仅在出生点购买阶段可购买 · 点击卡片或按数字键快速购买</div>
+        <div class="buy-grid" id="buy-grid"></div>
+        <div class="buy-foot">
+          <span><kbd>B</kbd> / <kbd>ESC</kbd> 关闭终端并返回战斗</span>
+          <span id="buy-owned-summary">当前：P-12 制式手枪 · 无护甲 · 手雷 ×0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================== SCOREBOARD ============================== -->
+    <div id="scoreboard">
+      <div class="sb-head"><span class="panel-kicker">TACTICAL OVERVIEW</span><h3>战场计分板</h3><span class="sb-round" id="sb-round">第 1 回合</span></div>
+      <div class="sb-teams">
+        <div class="sb-team ct">
+          <div class="sb-team-head"><span class="sb-badge">CT</span><span>反恐精英</span><b id="sb-score-ct">0</b></div>
+          <div class="sb-cols"><span>队员</span><span>击杀</span><span>阵亡</span><span>资金</span><span>武器</span><span>状态</span></div>
+          <div id="sb-ct-rows"></div>
+        </div>
+        <div class="sb-team t">
+          <div class="sb-team-head"><span class="sb-badge">T</span><span>恐怖分子</span><b id="sb-score-t">0</b></div>
+          <div class="sb-cols"><span>队员</span><span>击杀</span><span>阵亡</span><span>资金</span><span>武器</span><span>状态</span></div>
+          <div id="sb-t-rows"></div>
+        </div>
+      </div>
+      <div class="sb-foot">松开 <kbd>TAB</kbd> 关闭计分板</div>
+    </div>
+
+    <!-- ============================== MATCH END ============================== -->
+    <div id="screen-match" class="screen overlay-screen">
+      <div class="panel match-panel">
+        <div class="panel-kicker" id="match-kicker">OPERATION COMPLETE</div>
+        <h2 id="match-title">任务完成</h2>
+        <p class="panel-desc" id="match-desc">反恐精英赢得了本场对局。</p>
+        <div class="match-score"><span class="ct"><small>反恐精英</small><b id="match-ct">0</b></span><i>:</i><span class="t"><small>恐怖分子</small><b id="match-t">0</b></span></div>
+        <div class="match-stats" id="match-stats"></div>
+        <div class="panel-actions">
+          <button id="btn-again" class="btn btn-primary slim" type="button"><span class="btn-label">再来一局</span><span class="btn-sub">REDEPLOY</span></button>
+          <button id="btn-menu" class="btn btn-ghost slim" type="button">返回主菜单</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================== HELP MODAL ============================== -->
+    <div id="modal-help" class="modal">
+      <div class="panel help-panel">
+        <div class="panel-kicker">FIELD MANUAL // 作战手册</div>
+        <h2>操作与规则</h2>
+        <div class="help-cols">
+          <div class="help-col">
+            <h4>操作</h4>
+            <ul class="key-list">
+              <li><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>移动</li>
+              <li><span><kbd>Shift</kbd></span>静步（更安静、更慢）</li>
+              <li><span><kbd>Ctrl</kbd> / <kbd>C</kbd></span>下蹲（更稳、更准）</li>
+              <li><span><kbd>Space</kbd></span>跳跃</li>
+              <li><span><kbd>鼠标左键</kbd></span>开火（步枪按住连射）</li>
+              <li><span><kbd>鼠标右键</kbd></span>瞄准 / 狙击枪开镜</li>
+              <li><span><kbd>R</kbd></span>换弹</li>
+              <li><span><kbd>1</kbd> / <kbd>2</kbd> / <kbd>Q</kbd></span>主武器 / 手枪 / 切换</li>
+              <li><span><kbd>B</kbd></span>打开装备终端（购买）</li>
+              <li><span><kbd>G</kbd></span>投掷高爆手雷</li>
+              <li><span><kbd>E</kbd>（按住）</span>拆除已安放的 C4</li>
+              <li><span><kbd>Tab</kbd></span>计分板 · <kbd>ESC</kbd> 暂停</li>
+            </ul>
+          </div>
+          <div class="help-col">
+            <h4>爆破规则</h4>
+            <p>你是 <b class="ct">反恐精英（CT）</b> 小队的一员，与 4 名 AI 队友对抗 5 名恐怖分子。先赢下 <b>8 个回合</b> 的一方获胜。</p>
+            <ul class="rule-list">
+              <li><b>消灭全部敌人</b>即可赢下回合；若 C4 已安放，则必须拆除或等它引爆。</li>
+              <li>恐怖分子会携带 C4 前往 <b>A</b> 或 <b>B</b> 包点并安放，安放后 <b>40 秒</b>引爆。</li>
+              <li>靠近 C4 并<b>按住 E 5 秒</b>可拆除；AI 队友也会尝试拆弹。</li>
+              <li>每回合开始有 <b>12 秒</b>购买时间（首回合 15 秒），只能在出生点蓝色购买区内购买。</li>
+              <li>击杀奖励 $300（冲锋枪 $600），获胜 $3250，失败有连败补偿；阵亡会丢失主武器与护甲。</li>
+              <li>连续射击会抬升准星，记得向下拉枪口或短点射；移动、跳跃时弹道会明显扩散。</li>
+              <li>头盔可大幅降低头部中弹伤害；高爆手雷对范围内目标造成伤害。</li>
+            </ul>
+          </div>
+        </div>
+        <div class="panel-actions"><button id="btn-help-close" class="btn btn-primary slim" type="button"><span class="btn-label">明白了</span><span class="btn-sub">CLOSE</span></button></div>
+      </div>
+    </div>
+
+    <div id="toast"></div>
+    <div id="fade-layer"></div>
+  </div>
+
+</body>
+</html>
